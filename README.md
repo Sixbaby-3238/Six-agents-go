@@ -1,3 +1,18 @@
+# Six-agents-go
+
+> 基于 [`dsh-Go`](https://github.com/ccch1mneyyy/dsh-Go)（`v2.3.3` / `da15c4d81`，AGPL-3.0）Fork 出来的独立演进分支，聚焦 **「让正确的 UI 通过正确的方式展现在正确的地方」**。
+
+## 核心任务与架构文档（接手必读）
+
+- 📱 **[手机端改造计划与实现架构任务文档 (`docs/MOBILE_REDESIGN_PLAN.md`)](docs/MOBILE_REDESIGN_PLAN.md)**  
+  完整定义了手机端 QQ 交互壳、统一软件内 ID 与反顶包内核、热插拔群聊、`dsh-context` 级诚实上下文视窗、人机共享多模态备忘录、全局设置裁剪清单及 M0–M4 实施路线图。**任何接手本仓库的 Agent 或开发者请先通读此文档。**
+- 💻 **电脑端改造计划**：规划中（下一阶段补充为 `docs/DESKTOP_REDESIGN_PLAN.md`）。
+
+---
+
+<details>
+<summary>展开查看上游 DSH Go 原始 README（保留归属与参考）</summary>
+
 <p align="center">
   <b>English</b> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a> · <a href="README.ko.md">한국어</a> · <a href="README.es.md">Español</a>
 </p>
@@ -184,3 +199,5 @@ External pull requests are currently closed; bug reports and suggestions are wel
 - **Credits:** [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), [DSH-TUI](https://github.com/ccch1mneyyy/dsh-TUI), and [ds-harness-remote](https://github.com/liguobao/ds-harness-remote).
 
 <p align="center"><sub>DSH Go is an unofficial community client and is not affiliated with or endorsed by DeepSeek.</sub></p>
+
+</details>
