@@ -14,8 +14,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../diagnostics/diagnostics_channel.dart';
-import '../companion/companion_voice.dart';
-import '../companion/companion_voice_source.dart';
+import 'voice_engine.dart';
+import 'voice_source.dart';
 import 'deepseek_speech.dart';
 import 'speech_audio.dart';
 import 'speech_compat.dart';

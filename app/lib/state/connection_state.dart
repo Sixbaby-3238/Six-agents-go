@@ -17,9 +17,7 @@ import '../remote/ssh/ssh_link.dart';
 import '../remote/ssh/ssh_transport.dart';
 import '../runtime/runtime_bridge.dart';
 import '../runtime/container_paths.dart';
-import 'workspaces_state.dart';
 import '../runtime/runtime_state.dart';
-import '../usage/usage_stats.dart';
 import 'agent_backend_state.dart' show agentBackendChoiceProvider;
 import 'agent_host_state.dart';
 import 'computers_state.dart';
@@ -114,11 +112,7 @@ class LocalConnectionController extends AsyncNotifier<HostConnection?> {
     if (baseUrl == null || token == null) return null;
 
     if (ContainerPaths.enabled) {
-      final paths = await ContainerPaths.refresh();
-      if (!r.mounted) return null;
-      if (r.read(activeHostProvider).isLocal) {
-        await r.read(workspacePrefsProvider.notifier).relocate(paths);
-      }
+      await ContainerPaths.refresh();
       if (!r.mounted) return null;
     }
 
@@ -382,38 +376,7 @@ final hostLinkProvider = Provider.autoDispose.family<HostLink?, HostRef>((ref, h
 
 // One connection episode includes its backoff and retries. A successful
 // application handshake closes it; native reconnects start a new episode.
-void _observeRemoteLink(Ref ref, HostLink link, HostKind kind) {
-  var reachedReady = false;
-  void Function(UsageOutcome, {UsageOperation? actual})? settle;
-  final sub = link.statuses.listen((status) {
-    switch (status.phase) {
-      case HostLinkPhase.connecting:
-      case HostLinkPhase.reconnecting:
-        settle ??= ref.read(usageStatsProvider.notifier).beginOperation(switch ((kind, reachedReady)) {
-          (HostKind.ssh, false) => UsageOperation.sshInitial,
-          (HostKind.ssh, true) => UsageOperation.sshReconnect,
-          (_, false) => UsageOperation.relayInitial,
-          (_, true) => UsageOperation.relayReconnect,
-        });
-      case HostLinkPhase.connected:
-        reachedReady = true;
-        settle?.call(UsageOutcome.ready);
-        settle = null;
-      case HostLinkPhase.failed:
-        settle?.call(
-          status.error?.kind == HostLinkErrorKind.hostKeyRejected ? UsageOutcome.cancelled : UsageOutcome.failed,
-        );
-        settle = null;
-      case HostLinkPhase.idle:
-        settle?.call(UsageOutcome.unknown);
-        settle = null;
-    }
-  });
-  ref.onDispose(() {
-    settle?.call(UsageOutcome.cancelled);
-    unawaited(sub.cancel());
-  });
-}
+void _observeRemoteLink(Ref ref, HostLink link, HostKind kind) {}
 
 /// Status of a host's link for the UI (idle for 本机).
 final hostLinkStatusProvider = StreamProvider.autoDispose.family<HostLinkStatus, HostRef>((ref, host) {

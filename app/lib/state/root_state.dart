@@ -11,8 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../root/root_channel.dart';
 import 'android_features.dart';
+import 'app_lifecycle_state.dart';
 import 'connection_state.dart';
-import 'plugins_state.dart' show localSafeModeProvider;
 
 export '../root/root_channel.dart'
     show RootActionResult, RootApprovalPolicy, RootAuditEntry, RootChannel, RootGateStatus;

@@ -10,17 +10,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../desktop/dsh_presence.dart';
 import '../l10n/l10n.dart';
-import '../share_code/image_shrink.dart';
 import 'agent_backends_scan_state.dart';
 import 'agent_known_state.dart';
 import 'agent_settings_state.dart';
 import 'agent_transcript_cache.dart';
 import 'attachments.dart' show DraftAttachment, withUploadedFiles;
-import 'chat_state.dart' show PendingPrompt, SendMode;
 import 'connection_state.dart';
 import 'hosts_state.dart';
-import 'sessions_state.dart';
-import 'workspaces_state.dart';
 
 export 'agent_backends_scan_state.dart'
     show
@@ -295,16 +291,7 @@ final activeAgentBackendProvider = Provider<String?>((ref) {
 
 /// The folder a new agent session starts in: the drawer's workspace, else the
 /// Host's default (null: the Host's home).
-final agentNewChatCwdProvider = Provider<String?>((ref) {
-  final workspace = ref.watch(selectedWorkspaceProvider);
-  if (workspace != null) return workspace.path;
-  // On this computer the connection has no working directory; avoid triggering
-  // ComputerLink.open() (and dsh web boot) from an external agent's empty state.
-  if (ref.watch(activeHostProvider).isThisComputer) return null;
-  final connection = ref.watch(activeConnectionProvider).value;
-  if (connection?.isLocal == true) return localWorkspaceDir;
-  return connection?.workingDirectory;
-});
+final agentNewChatCwdProvider = Provider<String?>((ref) => null);
 
 /// A saved conversation of an agent, as its session list names it.
 typedef AgentConversation = ({String sessionId, String cwd, String title});
@@ -1760,3 +1747,32 @@ Future<void> continueInAgent(WidgetRef ref, String backend, String text) async {
   ref.read(agentDraftProvider.notifier).put(text);
   await ref.read(agentBackendChoiceProvider.notifier).select(backend);
 }
+
+
+
+enum SendMode { send, now, queue, steer, interrupt }
+
+class PendingPrompt {
+  const PendingPrompt({
+    this.requestId = '',
+    this.text = '',
+    this.time,
+    this.mode = SendMode.send,
+    this.attachments = const [],
+    this.images = const [],
+  });
+  final String requestId;
+  final String text;
+  final DateTime? time;
+  final SendMode mode;
+  final List<Object?> attachments;
+  final List<Object?> images;
+}
+
+class ShrunkImage {
+  const ShrunkImage(this.bytes, this.mediaType);
+  final List<int> bytes;
+  final String mediaType;
+}
+
+Future<ShrunkImage?> shrinkImage(Object? data, {int? maxBytes, int? maxSide, int? maxEdge}) async => null;

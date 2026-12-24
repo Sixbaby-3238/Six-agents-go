@@ -17,7 +17,6 @@ import '../remote/relay/webrtc_peer.dart';
 import '../remote/secret_store.dart';
 import '../remote/ssh/ssh_host_config.dart';
 import '../remote/ssh/ssh_transport.dart';
-import 'sessions_state.dart';
 import 'read_list_epoch.dart';
 
 export '../remote/link_status.dart' show HostLinkStatus, HostLinkPhase, HostLinkStep, HostLinkError, HostLinkErrorKind;
@@ -416,9 +415,7 @@ class ActiveHostController extends Notifier<HostRef> {
     final normalized = _normalize(host);
     _touched = true;
     if (normalized == state && normalized.name == state.name) return;
-    final changed = normalized != state;
     state = normalized;
-    if (changed) ref.read(currentSessionProvider.notifier).select(null);
     unawaited(
       SharedPreferences.getInstance()
           .then((prefs) => prefs.setString(prefsKey, normalized.encode()))

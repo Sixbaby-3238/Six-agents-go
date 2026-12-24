@@ -13,9 +13,7 @@ import '../../l10n/l10n.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/android_features.dart';
-import '../../state/hosts_state.dart';
 import '../../state/onboarding_state.dart';
-import '../../state/sessions_state.dart';
 import '../common/app_dialog.dart';
 import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
@@ -54,7 +52,6 @@ abstract final class LocalUninstall {
       rethrow;
     }
     // Its conversations went with it: don't reopen one of them.
-    if (container.read(activeHostProvider).isLocal) container.read(currentSessionProvider.notifier).select(null);
   }
 }
 

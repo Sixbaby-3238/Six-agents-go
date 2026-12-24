@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../companion/companion_mind.dart';
 import '../desktop/platform.dart';
 import '../performance/performance_state.dart';
 import '../secrets/secure_storage.dart';
@@ -464,3 +463,18 @@ class SettingsController extends Notifier<AppSettings> {
 }
 
 final settingsProvider = NotifierProvider<SettingsController, AppSettings>(SettingsController.new);
+
+
+/// Minimal stub retained for backward-compatible SettingsController fields (companion removed in Six-agents-go).
+class CompanionMind {
+  const CompanionMind({this.apiKey = '', this.model = '', this.keyRef});
+  factory CompanionMind.deepseek({required String apiKey, required String model}) => CompanionMind(apiKey: apiKey, model: model);
+  factory CompanionMind.fromJson(Map<String, Object?> json, Map<String, String> keys) => const CompanionMind();
+  final String apiKey;
+  final String model;
+  final String? keyRef;
+  CompanionMind copyWith({String? apiKey, Object? api, String? baseUrl, Map<String, String>? headers}) => this;
+  Map<String, Object?> toJson() => const {};
+}
+typedef ProviderApi = Object;
+bool companionSpeaks(Object? api) => false;

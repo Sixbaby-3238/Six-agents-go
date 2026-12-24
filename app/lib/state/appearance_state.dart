@@ -6,14 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
-import '../plugins/native/native_model.dart' show NativeTheme;
-import '../plugins/native/native_state.dart' show nativeRawContributionsProvider, nativeThemesProvider;
 import '../themes/accent.dart';
-import '../themes/plugin_theme_mapper.dart';
-import '../themes/theme_library.dart';
 import '../themes/theme_pack.dart';
 import 'hosts_state.dart' show activeHostProvider;
-import 'plugins_state.dart' show installedPluginsProvider, localSafeModeProvider;
 
 /// 配色从哪来。
 enum AccentSource {
@@ -318,83 +313,11 @@ final themePreviewOverrideProvider =
 final activePluginThemeSafeModeProvider = Provider<bool>((ref) {
   final host = ref.watch(activeHostProvider);
   if (!host.isLocal) return false;
-  return ref.watch(localSafeModeProvider);
+  return false;
 });
 
 /// Declarative themes contributed by enabled plugins on the active host.
 /// Empty during local safe mode so third-party themes stay inactive.
-final pluginThemePacksProvider = Provider<List<({NativeTheme source, ThemePack pack})>>((ref) {
-  if (ref.watch(activePluginThemeSafeModeProvider)) return const [];
-  final themes = ref.watch(nativeThemesProvider);
-  return [
-    for (final theme in themes) (source: theme, pack: themePackFromNativeTheme(theme)),
-  ];
-});
-
-/// Why a selected plugin theme is currently falling back to the default appearance.
-enum PluginThemeFallbackReason { none, safeMode, unavailable }
-
-final _resolvedPluginThemeProvider = Provider<({ThemePack? pack, PluginThemeFallbackReason fallback, bool fromCache})>((
-  ref,
-) {
-  final id = ref.watch(appearanceProvider.select((s) => s.themePackId));
-  if (!isPluginThemeId(id)) {
-    return const (pack: null, fallback: PluginThemeFallbackReason.none, fromCache: false);
-  }
-  if (ref.watch(activePluginThemeSafeModeProvider)) {
-    // Preserve persisted themePackId so leaving safe mode smoothly restores the plugin theme.
-    return const (pack: null, fallback: PluginThemeFallbackReason.safeMode, fromCache: false);
-  }
-  final pluginPacks = ref.watch(pluginThemePacksProvider);
-  for (final entry in pluginPacks) {
-    if (entry.pack.id == id) {
-      return (pack: entry.pack, fallback: PluginThemeFallbackReason.none, fromCache: false);
-    }
-  }
-  // Cold start / bridge disconnected: serve the last validated snapshot until the
-  // bridge actually returns a non-null DshGoContributions snapshot confirming the
-  // selected plugin theme is unavailable.
-  final raw = ref.watch(nativeRawContributionsProvider);
-  final hasConfirmedSnapshot = !raw.isLoading && !raw.hasError && raw.value != null;
-  if (!hasConfirmedSnapshot) {
-    final cached = ref.watch(appearanceProvider.select((s) => s.pluginThemeCache));
-    final restored = decodePluginThemeSnapshot(cached, expectedId: id!);
-    if (restored != null) {
-      return (pack: restored, fallback: PluginThemeFallbackReason.none, fromCache: true);
-    }
-    return const (pack: null, fallback: PluginThemeFallbackReason.none, fromCache: false);
-  }
-  return const (pack: null, fallback: PluginThemeFallbackReason.unavailable, fromCache: false);
-});
-
-/// Fallback status for the currently selected plugin theme (for subtle appearance notices).
-final pluginThemeFallbackReasonProvider = Provider<PluginThemeFallbackReason>(
-  (ref) => ref.watch(_resolvedPluginThemeProvider.select((r) => r.fallback)),
-);
-
-/// Keeps the cold-start plugin theme snapshot fresh and clears persisted selection
-/// once the host confirms an uninstalled plugin is gone.
-final pluginThemeCacheSyncProvider = Provider<void>((ref) {
-  final id = ref.watch(appearanceProvider.select((s) => s.themePackId));
-  if (!isPluginThemeId(id)) return;
-  final resolved = ref.watch(_resolvedPluginThemeProvider);
-  if (resolved.pack != null && !resolved.fromCache) {
-    unawaited(Future.microtask(() => ref.read(appearanceProvider.notifier).cachePluginThemeSnapshot(resolved.pack!)));
-    return;
-  }
-  if (resolved.fallback == PluginThemeFallbackReason.unavailable) {
-    final parsed = parsePluginThemeId(id);
-    final bundles = ref.watch(installedPluginsProvider.select((s) => s.value));
-    final removed = parsed != null && bundles != null && !bundles.any((b) => b.name == parsed.package);
-    unawaited(
-      Future.microtask(
-        () => ref.read(appearanceProvider.notifier).clearStalePluginTheme(id!, clearSelection: removed),
-      ),
-    );
-  }
-});
-
-/// 当前生效的主题包(临时预览优先；安全模式或插件卸载/停用时自动平滑回退为 null)。
 final activeThemePackProvider = Provider<ThemePack?>((ref) {
   final preview = ref.watch(themePreviewOverrideProvider);
   if (preview != null) return preview.pack;
@@ -403,7 +326,7 @@ final activeThemePackProvider = Provider<ThemePack?>((ref) {
   final builtIn = ThemePack.builtInById(id);
   if (builtIn != null) return builtIn;
   if (isPluginThemeId(id)) {
-    return ref.watch(_resolvedPluginThemeProvider.select((r) => r.pack));
+    return null;
   }
   return ref.watch(themePackByIdProvider(id)).value;
 });
@@ -454,3 +377,13 @@ Future<void> _publishNotifyColor(AppAccent accent) async {
     // Tests: no backend.
   }
 }
+
+
+const String pluginThemeCacheKey = 'appearance.plugin_theme_cache';
+bool isPluginThemeId(String? id) => false;
+String? encodePluginThemeSnapshot(ThemePack pack) => null;
+ThemePack? decodePluginThemeSnapshot(String? raw, {required String expectedId}) => null;
+({String package, String themeId})? parsePluginThemeId(String? id) => null;
+ThemePack themePackFromNativeTheme(Object theme) => throw UnsupportedError('plugin themes removed');
+final themePackByIdProvider = Provider.family<AsyncValue<ThemePack?>, String>((ref, id) => const AsyncData(null));
+final themeLoadedFontsProvider = Provider.family<AsyncValue<Map<String, String>>, String>((ref, id) => const AsyncData({}));

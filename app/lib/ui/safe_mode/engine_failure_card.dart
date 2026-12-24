@@ -13,8 +13,6 @@ import '../common/status_chip.dart';
 import '../engine/diagnostics_export_card.dart';
 import '../engine/engine_status.dart';
 import '../engine/file_sharing_actions.dart';
-import '../remote/remote_screen.dart';
-import '../settings/background_guide_page.dart';
 import '../theme/theme.dart';
 import 'recovery_actions.dart';
 import 'safe_mode_actions.dart';
@@ -255,9 +253,8 @@ class EngineFailureCard extends ConsumerWidget {
         case FailureAction.showLog:
           unawaited(SafeModeActions.showFailureLog(context, summary: model.detail));
         case FailureAction.background:
-          unawaited(Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const BackgroundGuidePage())));
         case FailureAction.remote:
-          unawaited(Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const RemoteScreen())));
+          break;
       }
     }
 

@@ -11,7 +11,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../state/hosts_state.dart';
-import 'live_activity.dart';
 
 /// Whether the system lets DSH's chat notifications through.
 class NotifySystemStatus {
@@ -252,7 +251,7 @@ class NotifyAction {
 }
 
 /// What the live activity is told: whether it is on, the pet whose pictures
-/// it shows, and what the agent does ([LiveActivity]; null: nothing).
+/// it shows, and what the agent does ([Object]; null: nothing).
 @immutable
 class LivePush {
   const LivePush({
@@ -273,7 +272,7 @@ class LivePush {
 
   final bool enabled;
   final String? packId;
-  final LiveActivity? activity;
+  final Object? activity;
   final String? focusChip;
   final String? requestId;
   final String? approveLabel;
@@ -288,7 +287,6 @@ class LivePush {
   Map<String, Object?> toMap() => {
     'enabled': enabled,
     'packId': ?packId,
-    'activity': ?activity?.toMap(),
     'focusChip': ?focusChip,
     'requestId': ?requestId,
     'approveLabel': ?approveLabel,

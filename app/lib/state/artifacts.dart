@@ -11,7 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
 import '../runtime/local_paths.dart';
-import 'chat_state.dart';
 import 'connection_state.dart';
 import 'settings_state.dart';
 
@@ -786,21 +785,3 @@ class PhoneOutputsController extends Notifier<List<PhoneOutput>> {
 
 final phoneOutputsProvider = NotifierProvider<PhoneOutputsController, List<PhoneOutput>>(PhoneOutputsController.new);
 
-final _sessionArtifactsCacheProvider = Provider.autoDispose.family<SessionArtifactsCache, String>(
-  (ref, sessionId) => SessionArtifactsCache(),
-);
-
-/// Every finished turn's artifacts in one session ([deriveArtifacts]).
-final sessionArtifactsProvider = Provider.autoDispose.family<List<TurnArtifacts>, String>((ref, sessionId) {
-  final turns = ref.watch(chatProvider(sessionId).select((s) => s.turns));
-  ref.listen(chatProvider(sessionId).select((s) => s.running), (was, running) {
-    if (was == true && !running) {
-      unawaited(ref.read(phoneOutputsProvider.notifier).refresh());
-    }
-  });
-  final outputs = ref.watch(phoneOutputsProvider);
-  final chat = ref.read(chatProvider(sessionId).notifier);
-  return ref
-      .watch(_sessionArtifactsCacheProvider(sessionId))
-      .derive(events: chat.events, turns: turns, cwd: chat.header?.cwd, phoneOutputs: outputs);
-});

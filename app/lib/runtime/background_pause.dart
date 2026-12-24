@@ -15,10 +15,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'runtime_bridge.dart' show RuntimeBackgroundTask;
 import 'runtime_state.dart';
 
-import '../state/chat_state.dart';
+import '../state/app_lifecycle_state.dart';
 import '../state/hosts_state.dart';
-import '../state/notify_state.dart' show appForegroundProvider, launchNoticeShownProvider;
-import '../state/sessions_state.dart';
 
 /// The decision, without timers or the platform (unit-tested).
 abstract final class BackgroundPausePolicy {
@@ -78,10 +76,7 @@ class BackgroundPauseController extends Notifier<bool> {
   }
 
   /// The conversation open now has a turn going.
-  bool get _turnRunning {
-    final sessionId = ref.read(currentSessionProvider);
-    return sessionId != null && ref.exists(chatProvider(sessionId)) && ref.read(chatProvider(sessionId)).running;
-  }
+  bool get _turnRunning => false;
 
   void _onTask(RuntimeBackgroundTask? task) {
     if (_since == null) return;
@@ -112,7 +107,6 @@ class BackgroundPauseController extends Notifier<bool> {
       continued: ref.read(localRuntimeProvider).status.continuedRun,
     );
     if (!due) return;
-    ref.read(launchNoticeShownProvider.notifier).set(true);
     state = true;
     _timer = Timer(shownFor, dismiss);
   }

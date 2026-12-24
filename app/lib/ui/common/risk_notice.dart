@@ -35,11 +35,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../state/ask_ai.dart';
 import '../../state/risk_notice_store.dart';
 import '../theme/theme.dart';
 import 'app_sheet.dart';
-import 'ask_ai.dart';
 
 enum RiskLevel {
   /// 每次确认.
@@ -75,7 +73,7 @@ class RiskNotice {
   final String action;
 
   /// The question 「不确定？问 AI」 asks; none where the guide is silent.
-  final AskAiTopic? ask;
+  final Object? ask;
 }
 
 /// Every notice in one place, so the ids stay stable and the copy is read
@@ -88,7 +86,7 @@ abstract final class RiskNotices {
     title: appL10n.phoneConfirmAlwaysTitle,
     body: appL10n.phoneConfirmAlwaysBody,
     action: appL10n.riskConfirmAlwaysAction,
-    ask: AskAiTopic.phoneAlways,
+    
   );
 
   /// 应用名单: 不碰 → 照常 ([fromDeny]) or 每一步都确认 → 照常.
@@ -98,7 +96,7 @@ abstract final class RiskNotices {
     title: fromDeny ? appL10n.phoneAppRulesLoosenTitle(app) : appL10n.phoneAppRulesSkipStepsTitle(app),
     body: fromDeny ? appL10n.phoneAppRulesLoosenBody : appL10n.phoneAppRulesSkipStepsBody,
     action: appL10n.phoneAppRulesAcceptRisk,
-    ask: AskAiTopic.appRules,
+    
   );
 
   /// 设置 › 自动执行命令, and the 完全权限 preset.
@@ -108,7 +106,7 @@ abstract final class RiskNotices {
     title: appL10n.hubSettingsFullAccessTitle,
     body: appL10n.hubSettingsFullAccessBody,
     action: appL10n.riskFullAccessAction,
-    ask: AskAiTopic.fullAccess,
+    
   );
 
   /// The 自动审查 preset: the model still checks each action.
@@ -127,7 +125,7 @@ abstract final class RiskNotices {
     title: appL10n.hubSettingsStorageTitle,
     body: appL10n.hubSettingsStorageBody,
     action: appL10n.hubSettingsStorageAllow,
-    ask: AskAiTopic.phoneFiles,
+    
   );
 
   /// The same, picked on first run: no engine runs yet, nothing restarts.
@@ -137,7 +135,7 @@ abstract final class RiskNotices {
     title: appL10n.hubSettingsStorageTitle,
     body: appL10n.accessFilesRiskBody,
     action: appL10n.hubSettingsStorageAllow,
-    ask: AskAiTopic.phoneFiles,
+    
   );
 
   /// The approval card's 本对话都允许: this conversation only, until restart.
@@ -147,7 +145,7 @@ abstract final class RiskNotices {
     title: appL10n.riskAllowForChatTitle,
     body: appL10n.riskAllowForChatBody,
     action: appL10n.riskAllowForChatAction,
-    ask: AskAiTopic.allowForChat,
+    
   );
 
   /// Hive ask's 本房间放行 `[name]`: this room member only, reversible from member permissions.
@@ -251,7 +249,7 @@ Future<bool> confirmRisk(
   final store = container.read(riskNoticeStoreProvider);
   if (notice.level == RiskLevel.medium && await store.silenced(notice.id)) return true;
   if (!context.mounted) return false;
-  final ask = container.read(askAiAvailableProvider) ? notice.ask : null;
+  final ask = container.read(Provider<bool>((_) => false)) ? notice.ask : null;
   final choice = await showAppSheet<RiskChoice>(
     context,
     dismissal: SheetDismissal.button,
@@ -266,7 +264,6 @@ Future<bool> confirmRisk(
       await store.silence(notice.id);
       return true;
     case RiskChoice.ask:
-      if (context.mounted) unawaited(askAi(context, ask!));
       return false;
     case null:
       return false;
@@ -344,7 +341,7 @@ class _RiskNoticeSheetState extends State<RiskNoticeSheet> {
           if (widget.canAsk)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Center(child: AskAiLink(onPressed: () => Navigator.pop(context, RiskChoice.ask))),
+              child: const SizedBox.shrink(),
             ),
           SizedBox(height: widget.canAsk ? 6 : 16),
         ],

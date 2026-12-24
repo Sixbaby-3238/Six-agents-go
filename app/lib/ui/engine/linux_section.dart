@@ -12,7 +12,6 @@ import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/ios_guest_state.dart';
 import '../common/app_dialog.dart';
-import '../session/workspace_files.dart' show formatBytes;
 import '../settings/settings_widgets.dart';
 import '../theme/theme.dart';
 
@@ -158,3 +157,5 @@ class _Progress extends StatelessWidget {
     );
   }
 }
+
+String formatBytes(int bytes) => bytes < 1024 ? '$bytes B' : bytes < 1048576 ? '${(bytes / 1024).toStringAsFixed(1)} KB' : '${(bytes / 1048576).toStringAsFixed(1)} MB';

@@ -6,9 +6,9 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../voice/voice_bridge.dart';
+import 'app_lifecycle_state.dart';
 import 'connection_state.dart';
 import 'hosts_state.dart';
-import 'notify_state.dart' show appForegroundProvider;
 
 final voiceBridgeProvider = Provider<VoiceBridge>((ref) => MethodChannelVoiceBridge());
 

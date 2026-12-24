@@ -12,11 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../l10n/l10n.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
-import '../../state/hosts_state.dart';
-import '../../state/sessions_state.dart';
 import '../common/app_dialog.dart';
 import '../common/brief_notice.dart';
-import '../phone/phone_widgets.dart';
 
 /// What the last process knew about the reset it asked for.
 const _receiptKey = 'engine_reset_receipt';
@@ -51,7 +48,7 @@ Future<void> resetOnHarmony(BuildContext context, WidgetRef ref, ResetKeep keep)
   // Before the request: its answer may be the last thing this process hears.
   await _keepReceipt(_receiptUnknown);
   // Its conversations are going: don't reopen one of them.
-  if (ref.read(activeHostProvider).isLocal) ref.read(currentSessionProvider.notifier).select(null);
+  
   try {
     await ref.read(localRuntimeProvider.notifier).resetAndReinstall(keep);
     await _keepReceipt(_receiptCommitted);
@@ -110,21 +107,7 @@ class ResetPendingNote extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    return PhoneNote(
-      tone: NoteTone.warn,
-      title: l10n.harmonyResetPendingTitle,
-      text: l10n.harmonyResetPendingBody,
-      action: TextButton(
-        onPressed: () => unawaited(
-          _reopen(
-            ProviderScope.containerOf(context, listen: false),
-            ScaffoldMessenger.maybeOf(context),
-            l10n.engineReopenFailed,
-          ),
-        ),
-        child: Text(l10n.harmonyReopenApp),
-      ),
-    );
+    return Card(child: ListTile(title: Text(l10n.harmonyResetPendingTitle), subtitle: Text(l10n.harmonyResetPendingBody)));
   }
 }
 

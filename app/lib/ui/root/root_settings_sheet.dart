@@ -15,7 +15,6 @@ import '../common/app_sheet.dart';
 import '../common/list_page_row.dart';
 import '../common/risk_notice.dart';
 import '../common/sheet_title_bar.dart';
-import '../terminal/terminal_open.dart';
 import '../theme/app_icons.dart';
 
 Future<void> showRootSettingsSheet(BuildContext context) =>
@@ -207,12 +206,6 @@ class _RootSettingsSheetState extends ConsumerState<RootSettingsSheet> {
       ListPageCard(
         margin: gap,
         children: [
-          ListPageRow(
-            key: const ValueKey('root-settings-terminal'),
-            icon: AppIcons.terminal,
-            title: l10n.rootSettingsOpenTerminal,
-            onTap: () => unawaited(openRootTerminal(context, ref)),
-          ),
           ListPageRow(
             key: const ValueKey('root-settings-revoke'),
             icon: AppIcons.stop,

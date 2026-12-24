@@ -12,10 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
-import '../state/chat_state.dart';
 import '../state/connection_state.dart';
-import '../state/notify_state.dart' show launchNoticeShownProvider;
-import '../state/sessions_state.dart';
 import 'runtime_bridge.dart';
 import 'runtime_state.dart';
 
@@ -184,13 +181,7 @@ class BackgroundNetController extends Notifier<BackgroundNetReason?> {
   }
 
   /// The open conversation's log, if it is on the on-device engine and already loaded.
-  bool _transportFailed(DateTime since, DateTime until) {
-    final connection = ref.read(activeConnectionProvider).value;
-    final sessionId = ref.read(currentSessionProvider);
-    if (connection == null || !connection.isLocal || sessionId == null) return false;
-    if (!ref.exists(chatProvider(sessionId))) return false;
-    return BackgroundNetPolicy.transportFailedIn(ref.read(chatProvider(sessionId).notifier).events, since, until);
-  }
+  bool _transportFailed(DateTime since, DateTime until) => false;
 
   Future<void> _onTurnEnded() async {
     await _loading;
@@ -211,7 +202,6 @@ class BackgroundNetController extends Notifier<BackgroundNetReason?> {
     // Any line about background running counts as the introduction.
     _introduced = true;
     unawaited(_save());
-    ref.read(launchNoticeShownProvider.notifier).set(true);
     state = reason;
   }
 

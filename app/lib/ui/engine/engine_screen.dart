@@ -15,18 +15,14 @@ import '../../state/safe_mode_state.dart';
 import '../../state/settings_state.dart';
 import '../common/app_dialog.dart';
 import '../common/page_hero.dart';
-import '../onboarding/local_install.dart';
 import '../safe_mode/engine_failure_card.dart';
 import '../safe_mode/safe_mode_actions.dart';
 import '../safe_mode/safe_mode_card.dart';
 import '../safe_mode/safe_mode_settings.dart';
-import '../settings/background_guide_page.dart';
-import '../settings/diagnostics_page.dart';
 import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import '../web/local_web_screen.dart';
 import 'engine_status.dart';
 import 'engine_capabilities.dart';
 import 'file_sharing_settings.dart';
@@ -82,9 +78,6 @@ String engineDetail(RuntimeStatus status) {
 class EngineScreen extends ConsumerWidget {
   const EngineScreen({super.key});
 
-  void _push(BuildContext context, Widget page) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -103,11 +96,7 @@ class EngineScreen extends ConsumerWidget {
     return AppPage(
       title: l10n.phoneEngineTitle,
       actions: [
-        GlassIconButton(
-          icon: AppIcons.webApp,
-          tooltip: l10n.commonWeb,
-          onPressed: status.phase == RuntimePhase.running ? () => _push(context, const LocalWebScreen()) : null,
-        ),
+        
       ],
       hero: PageHero(
         leading: EngineRing(tone: view.tone),
@@ -190,25 +179,7 @@ class EngineScreen extends ConsumerWidget {
                 ),
               ),
             // Their home is 设置; the way in from here keeps the name.
-            SettingsSection(
-              title: l10n.commonMore,
-              children: [
-                SettingsTile(
-                  spot: SettingsIndex.entry(SettingsPageId.background),
-                  subtitle: guest
-                      ? l10n.phoneEngineKeepAliveHint
-                      : status.longTaskEligible
-                      ? l10n.harmonyEngineBackgroundHintLong
-                      : l10n.harmonyEngineBackgroundHint,
-                  onTap: () => _push(context, const BackgroundGuidePage()),
-                ),
-                SettingsTile(
-                  spot: SettingsIndex.entry(SettingsPageId.diagnostics),
-                  subtitle: l10n.phoneEngineDiagnosticsHint,
-                  onTap: () => _push(context, const DiagnosticsPage()),
-                ),
-              ],
-            ),
+            
             // iOS runs what the virtual shell can't in Linux, installed here on demand.
             if (Theme.of(context).platform == TargetPlatform.iOS) const LinuxSection(),
             SettingsSection(
@@ -288,9 +259,9 @@ class EngineActions extends ConsumerWidget {
       final available = ref.watch(localRuntimeProvider.select((s) => s.available));
       return _Capsule(
         icon: available ? AppIcons.download : AppIcons.computer,
-        label: localMissingCopy(l10n, available: available).action,
+        label: l10n.phoneEngineStart,
         primary: true,
-        onTap: () => unawaited(openLocalInstall(context)),
+        onTap: () => unawaited(ref.read(localRuntimeProvider.notifier).start()),
       );
     }
     final locked = ref.watch(localRuntimeProvider.select((s) => s.status.rootMaintenanceEnabled));
