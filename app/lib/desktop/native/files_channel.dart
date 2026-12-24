@@ -152,7 +152,7 @@ Directory? resolveDesktopDownloadsFolder({
     base = Directory('$trimmedHome${sep}Downloads');
   }
   final trimmedBase = base.path.replaceFirst(RegExp(r'[\\/]+$'), '');
-  return Directory('$trimmedBase${sep}DSH-Go');
+  return Directory('$trimmedBase${sep}Six-agents-go');
 }
 
 Future<Object?> handleFilesChannel(String method, Object? arguments) async {

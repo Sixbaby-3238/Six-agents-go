@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "DSH Go" "\0"
-            VALUE "FileDescription", "DSH Go" "\0"
+            VALUE "CompanyName", "Six-agents-go" "\0"
+            VALUE "FileDescription", "Six-agents-go" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "dsh_go" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 DSH Go contributors. AGPL-3.0." "\0"
-            VALUE "OriginalFilename", "dsh_go.exe" "\0"
-            VALUE "ProductName", "DSH Go" "\0"
+            VALUE "InternalName", "six_agents_go" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Six-agents-go & DSH Go contributors. AGPL-3.0." "\0"
+            VALUE "OriginalFilename", "six_agents_go.exe" "\0"
+            VALUE "ProductName", "Six-agents-go" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

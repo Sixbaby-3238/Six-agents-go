@@ -10,7 +10,7 @@ namespace {
 
 constexpr wchar_t kRunKeyPath[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr wchar_t kRunValueName[] = L"DSHGo";
+constexpr wchar_t kRunValueName[] = L"SixAgentsGo";
 
 std::wstring ParentDirectory(const std::wstring& path) {
   size_t pos = path.find_last_of(L"\\/");

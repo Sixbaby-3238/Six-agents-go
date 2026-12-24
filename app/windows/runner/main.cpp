@@ -32,7 +32,7 @@ std::wstring ReadEnvVar(const wchar_t* name) {
 // on a throwaway APPDATA, as the tests do, is its own app.
 HANDLE AcquireSingleInstance(const std::wstring& appdata) {
   std::wstring name =
-      L"Local\\DshGoDesktop-" + std::to_wstring(std::hash<std::wstring>{}(appdata));
+      L"Local\\SixAgentsGoDesktop-" + std::to_wstring(std::hash<std::wstring>{}(appdata));
   HANDLE mutex = ::CreateMutexW(nullptr, TRUE, name.c_str());
   if (mutex != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
     ::CloseHandle(mutex);
@@ -42,7 +42,7 @@ HANDLE AcquireSingleInstance(const std::wstring& appdata) {
 }
 
 void BringFirstWindowForward() {
-  HWND window = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"DSH Go");
+  HWND window = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Six-agents-go");
   if (window == nullptr) return;
   // Hidden to the tray, minimised or behind: show, restore, then ask for the foreground.
   ::ShowWindow(window, ::IsIconic(window) ? SW_RESTORE : SW_SHOW);
@@ -120,7 +120,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                          start_minimized);
     Win32Window::Point origin(10, 10);
     Win32Window::Size size(1280, 720);
-    if (!window.Create(L"DSH Go", origin, size)) {
+    if (!window.Create(L"Six-agents-go", origin, size)) {
       render_config::AppendDiagEvent(diag_path, "window_create=failed");
       // Hard EGL/ANGLE init failure on default hardware rendering: retry once
       // with SwiftShader without altering healthy GPUs or persisting blindly.

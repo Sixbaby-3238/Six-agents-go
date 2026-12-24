@@ -10,7 +10,7 @@
 namespace firewall {
 
 // Windows Firewall rule name specified in docs/design/desktop.md ("DSH Go 主机").
-inline constexpr wchar_t kRuleName[] = L"DSH Go \u4E3B\u673A";
+inline constexpr wchar_t kRuleName[] = L"Six-agents-go \u4E3B\u673A";
 inline constexpr wchar_t kHelperFlag[] = L"--dsh-allow-firewall";
 
 // Exit codes returned by the elevated helper process (`dsh_go.exe --dsh-allow-firewall <node.exe>`).

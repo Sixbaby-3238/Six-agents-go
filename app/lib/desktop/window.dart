@@ -73,7 +73,7 @@ class DesktopWindow with WindowListener, TrayListener, WidgetsBindingObserver im
       if (home == null || home.isEmpty) return null;
       configDir = '${home.replaceFirst(RegExp(r'[\\/]+$'), '')}/.config';
     }
-    return '$configDir/autostart/dsh-go.desktop';
+    return '$configDir/autostart/six-agents-go.desktop';
   }
 
   /// Executable path written into Linux XDG autostart. Inside an AppImage,
@@ -99,7 +99,7 @@ class DesktopWindow with WindowListener, TrayListener, WidgetsBindingObserver im
     return '[Desktop Entry]\n'
         'Type=Application\n'
         'Version=1.0\n'
-        'Name=DSH Go\n'
+        'Name=Six-agents-go\n'
         'Exec=${_escapeDesktopExecArg(trimmed)} --minimized\n'
         'Terminal=false\n'
         'X-GNOME-Autostart-enabled=true\n';
