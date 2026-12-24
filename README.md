@@ -5,8 +5,11 @@
 ## 核心任务与架构文档（接手必读）
 
 - 📱 **[手机端改造计划与实现架构任务文档 (`docs/MOBILE_REDESIGN_PLAN.md`)](docs/MOBILE_REDESIGN_PLAN.md)**  
-  完整定义了手机端 QQ 交互壳、统一软件内 ID 与反顶包内核、热插拔群聊、`dsh-context` 级诚实上下文视窗、人机共享多模态备忘录、全局设置裁剪清单及 M0–M4 实施路线图。**任何接手本仓库的 Agent 或开发者请先通读此文档。**
-- 💻 **电脑端改造计划**：规划中（下一阶段补充为 `docs/DESKTOP_REDESIGN_PLAN.md`）。
+  完整定义了 Android 12 手机端 QQ 交互壳、显式创建对象模型、统一软件内 ID 与反顶包内核、热插拔群聊、`dsh-context` 级诚实上下文视窗、人机共享多模态备忘录、Tailscale Funnel 免装客户端直连及全局设置裁剪清单。
+- 💻 **[PC 端改造计划与全平台前后端分离总架构 (`docs/DESKTOP_REDESIGN_PLAN.md`)](docs/DESKTOP_REDESIGN_PLAN.md)**  
+  完整定义了严格前后端分离（独立常驻后端 Daemon + 纯薄前端）、零反代合规铁律、官方 DSH 极简三栏桌面端 UI、关窗进托盘与开机自启、以及「砍 3 万行重型前端插件生态 + 留极简后端插件/MCP 开关页」的最终方案。
+
+> **任何接手本仓库的 Agent 或开发者，开工前请先完整通读以上两份文档。**
 
 ---
 
