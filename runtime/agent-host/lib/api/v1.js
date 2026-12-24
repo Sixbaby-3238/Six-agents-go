@@ -50,6 +50,7 @@ export function createSixV1Router({
   memos,
   pluginAdmin,
   agyUsage,
+  modelCatalog = null,
   driverOps = {},
   groupMessageStore = null,
   requireAdapters = false,
@@ -373,7 +374,20 @@ export function createSixV1Router({
         return json(res, 200, { settled: true, approvalId }), true;
       }
 
-      // 10. Drivers & Single-Driver Restart
+      // 10. Drivers, Model Catalog, Host Directory Browser & Single-Driver Restart
+      if (pathname === '/api/v1/catalog/models' && req.method === 'GET') {
+        const data = modelCatalog
+          ? await modelCatalog.detect({ workspaces: registry.listWorkspaces() })
+          : { detectedAt: Date.now(), engines: {}, workspaceSuggestions: [] };
+        return json(res, 200, data), true;
+      }
+      if (pathname === '/api/v1/fs/dirs' && req.method === 'GET') {
+        const reqPath = url.searchParams.get('path') ?? '';
+        const data = modelCatalog
+          ? await modelCatalog.listHostDirectories(reqPath, { workspaces: registry.listWorkspaces() })
+          : { path: '', parent: null, dirs: [], quickRoots: [] };
+        return json(res, 200, data), true;
+      }
       if (pathname === '/api/v1/drivers' && req.method === 'GET') {
         const drivers = driverOps.listDrivers ? await driverOps.listDrivers() : [];
         return json(res, 200, { drivers }), true;

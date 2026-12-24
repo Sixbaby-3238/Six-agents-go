@@ -448,5 +448,12 @@ class SixApiClient {
     await _request('DELETE', '/api/v1/memos/${Uri.encodeComponent(memoId)}');
   }
 
+  Future<Map<String, Object?>> getModelCatalog() => _request('GET', '/api/v1/catalog/models');
+
+  Future<Map<String, Object?>> listHostDirectories({String path = ''}) {
+    final qs = path.trim().isEmpty ? '' : '?${Uri(queryParameters: {'path': path.trim()}).query}';
+    return _request('GET', '/api/v1/fs/dirs$qs');
+  }
+
   void dispose() => _http.close();
 }

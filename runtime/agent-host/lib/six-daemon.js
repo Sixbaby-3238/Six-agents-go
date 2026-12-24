@@ -14,6 +14,7 @@ import { createSixV1Router } from './api/v1.js';
 import { AgyUsageReader } from './agents/agy-usage.js';
 import { AgentHub } from './agents/hub.js';
 import { InternalRegistry } from './agents/internal-registry.js';
+import { ModelCatalogService } from './agents/model-catalog.js';
 import { PluginAdminService } from './agents/plugin-admin.js';
 import { QueueController } from './agents/queue-controller.js';
 import { ReadStateStore } from './agents/read-state.js';
@@ -97,6 +98,7 @@ export async function startSixDaemon({
   const memoMcp = new MemoMcpLender(memos, dataRoot);
   const pluginAdmin = new PluginAdminService({ dataRoot, adapter: pluginAdapter });
   const agyUsage = new AgyUsageReader({ runner: agyUsageRunner });
+  const modelCatalog = new ModelCatalogService();
   const groupMessageStore = createMemoryGroupMessageStore();
 
   let router = null;
@@ -200,6 +202,7 @@ export async function startSixDaemon({
     memos,
     pluginAdmin,
     agyUsage,
+    modelCatalog,
     driverOps: effectiveDriverOps,
     groupMessageStore,
     requireAdapters: Boolean(enableLiveAdapters),
