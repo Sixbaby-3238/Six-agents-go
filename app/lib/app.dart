@@ -4,10 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'l10n/l10n.dart';
 import 'six/six_app.dart';
-import 'state/appearance_state.dart';
+import 'six/theme/six_tokens.dart';
 import 'state/locale_state.dart';
 import 'state/settings_state.dart';
-import 'ui/theme/app_theme.dart';
 
 class DshApp extends ConsumerWidget {
   const DshApp({super.key});
@@ -15,7 +14,6 @@ class DshApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(settingsProvider.select((s) => s.themeMode));
-    final accent = ref.watch(accentProvider);
     final locale = ref.watch(appLanguageProvider).locale;
 
     return MaterialApp(
@@ -35,8 +33,8 @@ class DshApp extends ConsumerWidget {
         return resolved;
       },
       themeMode: themeMode,
-      theme: buildLightTheme(accent: accent, locale: locale),
-      darkTheme: buildDarkTheme(accent: accent, locale: locale),
+      theme: buildSixTheme(Brightness.light),
+      darkTheme: buildSixTheme(Brightness.dark),
       home: const SixShellRoot(),
     );
   }
