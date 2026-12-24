@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../desktop/window.dart';
 import '../../state/settings_state.dart';
 import '../models/six_models.dart';
 import '../state/six_providers.dart';
@@ -58,7 +59,11 @@ class _SixDesktopShellState extends ConsumerState<SixDesktopShell> {
 
     return Scaffold(
       backgroundColor: t.canvas,
-      body: Row(
+      body: Column(
+        children: [
+          const _DesktopTitleBar(),
+          Expanded(
+            child: Row(
         children: [
           // ── Column 1: Minimal Left Navigation Sidebar (276px, ZERO engine tabs!) ──
           Container(
@@ -287,6 +292,9 @@ class _SixDesktopShellState extends ConsumerState<SixDesktopShell> {
                     ),
             ),
         ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -476,6 +484,120 @@ class _DesktopEmptyStage extends StatelessWidget {
                 label: const Text('连接后端'),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Custom frameless Windows/Desktop title bar:
+/// - Drag anywhere on the bar to move window; double-click to maximize/restore.
+/// - Right-aligned native-style Minimize, Maximize/Restore, and Close (to tray) buttons.
+class _DesktopTitleBar extends StatelessWidget {
+  const _DesktopTitleBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = SixTokens.of(context);
+    final win = DesktopWindow.instance;
+    return Container(
+      height: 36,
+      decoration: BoxDecoration(
+        color: t.sidebar,
+        border: Border(bottom: BorderSide(color: t.border)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (_) => win.startDragging(),
+              onDoubleTap: win.toggleMaximize,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    Icon(Icons.hub_outlined, size: 15, color: t.accent),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Six-agents-go',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: t.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          _WindowCaptionButton(
+            tooltip: '最小化',
+            icon: Icons.remove_rounded,
+            onPressed: win.minimize,
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: win.maximized,
+            builder: (context, isMax, _) => _WindowCaptionButton(
+              tooltip: isMax ? '向下还原' : '最大化',
+              icon: isMax ? Icons.filter_none_rounded : Icons.crop_square_rounded,
+              iconSize: isMax ? 13 : 15,
+              onPressed: win.toggleMaximize,
+            ),
+          ),
+          _WindowCaptionButton(
+            tooltip: '关闭（最小化到托盘）',
+            icon: Icons.close_rounded,
+            isClose: true,
+            onPressed: win.close,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WindowCaptionButton extends StatefulWidget {
+  const _WindowCaptionButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.isClose = false,
+    this.iconSize = 16,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool isClose;
+  final double iconSize;
+
+  @override
+  State<_WindowCaptionButton> createState() => _WindowCaptionButtonState();
+}
+
+class _WindowCaptionButtonState extends State<_WindowCaptionButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = SixTokens.of(context);
+    final bg = _hovered
+        ? (widget.isClose ? const Color(0xFFE81123) : t.surfaceElevated)
+        : Colors.transparent;
+    final fg = _hovered && widget.isClose ? Colors.white : t.textSecondary;
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onPressed,
+          child: Container(
+            width: 46,
+            height: 36,
+            color: bg,
+            alignment: Alignment.center,
+            child: Icon(widget.icon, size: widget.iconSize, color: fg),
+          ),
         ),
       ),
     );
