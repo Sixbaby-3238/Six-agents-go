@@ -208,6 +208,8 @@ export class AgentHub {
   #reaper;
   #load;
   #gatewayFactory;
+  #disableGateway;
+  #antiHijack;
   #gatewayModule;
   #gateway;
   #pinnedGatewayRoutes = new Map(); // backendId -> pre-switch gateway route snapshot kept alive for running gateway sessions
@@ -246,7 +248,7 @@ export class AgentHub {
    * `mcpLenders`: optional per-session MCP lenders with lifecycle hooks (`lend(cwd, mcpKey)` -> `{ servers, bind?, onTurnStart?, onTurnEnd?, onCancel?, end? }`).
    * `peers`: its sessions may talk to each other, and to those of these further drivers (peers.js).
    */
-  constructor({ dataRoot, logger, appVersion, maxLive, idleMs, installTimeoutMs, load, gatewayFactory, mcpServers, mcpLenders, onSessionEvent, peers, cliEnv, wslScanner } = {}) {
+  constructor({ dataRoot, logger, appVersion, maxLive, idleMs, installTimeoutMs, load, gatewayFactory, disableGateway = false, antiHijack = false, mcpServers, mcpLenders, onSessionEvent, peers, cliEnv, wslScanner } = {}) {
     // Native phone launchers set these paths; an observer's platform cannot identify this host.
     this.#phone = Boolean(process.env.DSH_GO_RUNTIME_ROOT?.trim() || process.env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR?.trim());
     // Phone launchers run inside the OS app sandbox, even when parent Node has a non-root UID
@@ -270,18 +272,22 @@ export class AgentHub {
     this.#settings = new SessionSettings(dataRoot, { idleMinutes: this.#idleMs / 60_000, maxLive: this.#maxLive });
     this.#sessionModes = new SessionModes(dataRoot);
     this.#load = load ?? (() => import(VENDOR.href));
-    this.#gatewayFactory = gatewayFactory ?? (() => import('./gateway.js'));
+    this.#disableGateway = Boolean(disableGateway);
+    this.#antiHijack = Boolean(antiHijack);
+    this.#gatewayFactory = this.#disableGateway
+      ? (() => { throw new AgentError('llm_proxy_forbidden', 'Six-agents-go disables the legacy LLM forwarding gateway'); })
+      : (gatewayFactory ?? (() => import('./gateway.js')));
     this.#mcpServers = mcpServers;
     this.#mcpLenders = Array.isArray(mcpLenders) ? mcpLenders.filter(lender => typeof lender?.lend === 'function') : [];
     this.#onSessionEvent = typeof onSessionEvent === 'function' ? onSessionEvent : undefined;
     if (peers) {
-      this.#peers = new Peers([this.#driver(), ...peers], { logger });
+      this.#peers = new Peers([this.#driver(), ...peers], { logger, antiHijack: this.#antiHijack });
       this.#peerDefaults = new PeerDefaults(dataRoot);
       const nativeDsh = peers.find(driver => driver.owns('dsh/'));
       this.#webDsh = nativeDsh?.available;
       this.#dshAgent = !nativeDsh || !!this.#webDsh;
       this.#peerServer = new PeerServer(this.#peers, dataRoot);
-      this.#peers.rooms = new Rooms({ node: this.node, peers: this.#peers, dataRoot, logger, phone: this.#phone });
+      this.#peers.rooms = new Rooms({ node: this.node, peers: this.#peers, dataRoot, logger, phone: this.#phone, antiHijack: this.#antiHijack });
       this.#peers.folder = path => this.#folder(path);
       this.#neighbours = new Neighbours({ node: this.node, peers: this.#peers, rooms: this.#peers.rooms, logger });
     }
@@ -911,6 +917,9 @@ export class AgentHub {
   }
 
   async #ensureGateway(endpointBackendId) {
+    if (this.#disableGateway) {
+      throw new AgentError('llm_proxy_forbidden', 'Six-agents-go strictly forbids LLM API proxying and gateway forwarding');
+    }
     const gwModule = await this.#loadGatewayModule();
     if (!this.#gateway) {
       const slugOf = gwModule.backendSlugFor ?? channelHomeSlug;

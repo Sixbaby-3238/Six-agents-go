@@ -233,7 +233,9 @@ export function createDsh({ dataRoot, home = homedir(), env, cliEnv: sharedCliEn
     return resolved?.env ?? process.env;
   }
 
-  // Even a token exchange with a cookie can renew the device ledger. Poll only the authenticated index.
+  // Even a token exchange with a cookie can renew the device ledger. Poll only the authenticated index,
+  // and bound consecutive 401 re-auth attempts so a misbehaving auth state can never bloat `.credentials.yaml`.
+  const MAX_CONSECUTIVE_REAUTH = 3;
   const probes = new Map();
   const requestIndex = ({ port, token, cookie }, login) => new Promise(resolve => {
     const req = httpRequest({
@@ -254,23 +256,49 @@ export function createDsh({ dataRoot, home = homedir(), env, cliEnv: sharedCliEn
   });
 
   async function verifyLaunch(slot) {
+    if (slot.authFailed) return false;
     const login = await requestIndex(slot, true);
-    if (login?.statusCode !== 303 && login?.statusCode !== 302) return false;
+    if (login?.statusCode !== 303 && login?.statusCode !== 302) {
+      if (login?.statusCode === 401 || login?.statusCode === 403) {
+        slot.reauthFailures = (slot.reauthFailures ?? 0) + 1;
+        if (slot.reauthFailures >= MAX_CONSECUTIVE_REAUTH) slot.authFailed = true;
+      }
+      return false;
+    }
     slot.cookie = login.headers['set-cookie']?.find(value => value.startsWith('dsh-auth-'))?.split(';', 1)[0];
-    return Boolean(slot.cookie);
+    if (!slot.cookie) {
+      slot.reauthFailures = (slot.reauthFailures ?? 0) + 1;
+      if (slot.reauthFailures >= MAX_CONSECUTIVE_REAUTH) slot.authFailed = true;
+      return false;
+    }
+    return true;
   }
 
   async function checkIndex(slot) {
+    if (slot.authFailed) return false;
     if (!slot.cookie) return verifyLaunch(slot);
     const response = await requestIndex(slot, false);
-    if (response?.statusCode === 401) return verifyLaunch(slot);
-    return response?.statusCode === 200;
+    if (response?.statusCode === 200) {
+      slot.reauthFailures = 0;
+      slot.authFailed = false;
+      return true;
+    }
+    if (response?.statusCode === 401) {
+      slot.reauthFailures = (slot.reauthFailures ?? 0) + 1;
+      if (slot.reauthFailures > MAX_CONSECUTIVE_REAUTH) {
+        slot.authFailed = true;
+        return false;
+      }
+      return verifyLaunch(slot);
+    }
+    // Preserve existing cookie across transient network errors or 5xx responses without re-authenticating.
+    return false;
   }
 
   function probeFor({ port, token }, pid, managed) {
     let slot = probes.get(managed);
     if (!slot || slot.pid !== pid || slot.port !== port || slot.token !== token) {
-      slot = { pid, port, token };
+      slot = { pid, port, token, reauthFailures: 0, authFailed: false };
       probes.set(managed, slot);
     }
     return slot;
@@ -465,9 +493,11 @@ export function createDsh({ dataRoot, home = homedir(), env, cliEnv: sharedCliEn
         externalProbe,
       ]);
     }
+    const managedProbe = probes.get(true);
     const result = {
       v: 1, installed: command !== undefined, version,
       running: launch !== undefined, port: launch?.port ?? null, token: launch?.token ?? null,
+      ...(managedProbe?.authFailed ? { authFailed: true } : {}),
     };
     if (launch !== undefined) {
       result.managed = launch.managed;
@@ -587,7 +617,8 @@ export function createDsh({ dataRoot, home = homedir(), env, cliEnv: sharedCliEn
       let verified = targetPid === ownedPid && !ownedExited;
       if (!verified && alive(targetPid)) {
         const found = launchOf(await readFile(logFile, 'utf8').catch(() => ''));
-        // A 200 from a recycled port is insufficient authority to kill an inherited PID.
+        // Always require explicit token launch verification before terminating an inherited PID
+        // (a 200 on a recycled port or stale cookie is insufficient termination authority).
         verified = Boolean(found && await verifyLaunch(probeFor(found, targetPid, true)));
       }
       if (verified) {

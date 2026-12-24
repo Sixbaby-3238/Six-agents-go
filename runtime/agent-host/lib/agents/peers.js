@@ -16,6 +16,8 @@
 // A session is driven through a driver, so a DSH session is a peer like any other. Agents on
 // other hosts are reached through `others` (neighbours.js); an ask that came from there is an
 // ask like any other with an `origin`, and takes part of the asker's budget with it.
+import { classifySessionError } from './session-errors.js';
+
 const BUDGET = 20;
 const WAIT_MS = 150_000;
 const MAX_TEXT = 100_000;
@@ -53,6 +55,7 @@ export class Peers {
   others;
   #delivered = 0;
   #logger;
+  #antiHijack;
 
   /**
    * A driver runs the sessions it `owns`, whose keys are `<agent>/<session>`: `open(agent, cwd,
@@ -60,9 +63,10 @@ export class Peers {
    * running one, `idle(key)`, `describe(key)` and `read(key)` tell about it, and `agents()`
    * lists who can be opened. It reports back through started/took/said/ended/gone.
    */
-  constructor(drivers, { logger } = {}) {
+  constructor(drivers, { logger, antiHijack = false } = {}) {
     this.#drivers = drivers;
     this.#logger = logger;
+    this.#antiHijack = Boolean(antiHijack);
   }
 
   #driver(key) {
@@ -155,9 +159,32 @@ export class Peers {
       }
       return key;
     }
+    const strictBinding = this.#antiHijack || options?.allowAfresh === false;
     for (const driver of this.#drivers) {
       if (!(await driver.agents()).some(({ id }) => id === agent)) continue;
-      if (key) try { return await (options ? driver.open(agent, cwd, key.slice(key.indexOf('/') + 1), options) : driver.open(agent, cwd, key.slice(key.indexOf('/') + 1))); } catch { afresh?.(); }
+      if (key) {
+        try {
+          const opened = await (options ? driver.open(agent, cwd, key.slice(key.indexOf('/') + 1), options) : driver.open(agent, cwd, key.slice(key.indexOf('/') + 1)));
+          if (strictBinding && opened !== key) {
+            this.unclaim?.(opened);
+            throw Object.assign(new PeerError(`binding mismatch: expected "${key}", driver returned "${opened}"`), {
+              code: 'binding_mismatch',
+              retryable: false,
+            });
+          }
+          return opened;
+        } catch (error) {
+          if (strictBinding) {
+            const classified = classifySessionError(error);
+            throw Object.assign(new PeerError(error?.message || classified.message), {
+              code: classified.code,
+              retryable: classified.retryable,
+              cause: error,
+            });
+          }
+          afresh?.();
+        }
+      }
       return options ? driver.open(agent, cwd, undefined, options) : driver.open(agent, cwd);
     }
     throw new PeerError(`there is no ${agent} on this host`);

@@ -32,6 +32,7 @@ import { followRoom, RoomStreams } from './room-sync.js';
 import { renderBoard, taskReport } from './room-view.js';
 import { decodeAttachments, FILE_LIMITS, madeType, RoomFiles } from './room-files.js';
 import { seatName } from './room-names.js';
+import { classifySessionError } from './session-errors.js';
 
 const BUDGET = 60; // wakes and asks a room may lead to before the person speaks again
 const TALK_KEPT = 500, TEXT_KEPT = 4_000;
@@ -219,14 +220,16 @@ export class Rooms {
   #looking;
   #discover = false;
   #again;
+  #antiHijack;
 
-  constructor({ node, peers, dataRoot, logger, phone = false }) {
+  constructor({ node, peers, dataRoot, logger, phone = false, antiHijack = false }) {
     this.#node = node;
     this.#peers = peers;
     this.#dir = join(dataRoot, 'hive');
     this.#files = new RoomFiles(join(dataRoot, 'rooms'));
     this.#logger = logger;
     this.#phone = Boolean(phone);
+    this.#antiHijack = Boolean(antiHijack);
     node.feed('talk', { maxEntries: TALK_KEPT });
     node.feed('hive');
     // The host can still shut down normally, but commands must not use a partial restore.
@@ -1065,7 +1068,7 @@ export class Rooms {
     this.#saveState();
     const room = this.#rooms.get(wake.room), seat = room && !room.log.deleted && this.#seatOf(room, key);
     if (!seat) return;
-    if (isDeadSessionError(why) && !wake.retriedAfresh && seat.node === this.#self) {
+    if (!this.#antiHijack && isDeadSessionError(why) && !wake.retriedAfresh && seat.node === this.#self) {
       this.#logger?.warn?.(`rooms: ${seat.id} session ${key} was missing (${why}); opening fresh session`);
       this.#unbind(room, seat, { markLost: true });
       room.ctx.spent = Math.max(0, room.ctx.spent - 1);
@@ -1080,7 +1083,8 @@ export class Rooms {
       return;
     }
     if (wake.finish && room.finishing?.seat === seat.id && room.finishing.rev === wake.finish.rev) room.finishing = undefined;
-    this.#trouble(room, seat, why);
+    const classified = this.#antiHijack ? classifySessionError(why) : null;
+    this.#trouble(room, seat, classified ? `[${classified.code}] ${why}` : why);
   }
 
   /** Level-triggered patrol: a local idle seat still holding a `doing` task is nudged once, then freed. */
@@ -1274,14 +1278,15 @@ export class Rooms {
         const initialEffort = seat.effort;
         const prevHandle = selected ?? seat.handle;
         const wasLost = Boolean(seat.lost);
-        const openOpts = (initialMode || initialModel || initialEffort)
+        const openOpts = (initialMode || initialModel || initialEffort || this.#antiHijack)
           ? {
               ...(initialMode ? { mode: initialMode } : {}),
               ...(initialModel ? { model: initialModel } : {}),
               ...(initialEffort ? { effort: initialEffort } : {}),
+              ...(this.#antiHijack ? { allowAfresh: false } : {}),
             }
           : undefined;
-        const key = await this.#peers.open(seat.agent, cwd, prevHandle, selected ? unavailable : () => this.#lost(room, seat), openOpts);
+        const key = await this.#peers.open(seat.agent, cwd, prevHandle, (selected || this.#antiHijack) ? unavailable : () => this.#lost(room, seat), openOpts);
         if (selected && key !== selected) { this.#peers.unclaim(key); unavailable(); }
         if (this.#disposed || room.log.deleted || room.seats.get(seat.id) !== seat || (seat.rebindSeq ?? 0) !== seq) {
           this.#peers.unclaim(key);
@@ -1373,15 +1378,16 @@ export class Rooms {
         if (seat.key) this.#peers.unclaim?.(seat.key);
         if (directId) room.told.get(seat.id)?.delete(directId);
         if (finish && room.finishing?.seat === seat.id && room.finishing.rev === finish.rev) room.finishing = undefined;
-        if ((isDeadSessionError(error?.message) || error?.code === 'not-found') && (seat.key || seat.handle) && !retriedAfresh) {
+        if (!this.#antiHijack && (isDeadSessionError(error?.message) || error?.code === 'not-found') && (seat.key || seat.handle) && !retriedAfresh) {
           this.#logger?.warn?.(`rooms: ${seat.id} session could not be opened (${error.message}); opening fresh session`);
           this.#unbind(room, seat, { markLost: true });
           room.ctx.spent = Math.max(0, room.ctx.spent - 1);
           this.#wake(room, seat, text, { reply, offer, finish, direct: directId, files, retriedAfresh: true });
           return;
         }
+        const classified = this.#antiHijack ? classifySessionError(error) : null;
         this.#logger?.warn?.(`rooms: ${seat.id} cannot be reached (${error.message})`);
-        this.#trouble(room, seat, error.message);
+        this.#trouble(room, seat, classified ? `[${classified.code}] ${error.message}` : error.message);
       })
       .finally(() => {
         seat.waking -= 1;

@@ -3,13 +3,14 @@
 // or the companion's, is left out.
 import { aboutOf, Asks } from './asks.js';
 import { PEER_TOOLS } from './peer-tools.js';
+import { classifySessionError } from './session-errors.js';
 import { isBypassMode } from './session-modes.js';
 
 const CALLS = 8;
 const textOf = content => (Array.isArray(content) ? content : []).filter(part => part.type === 'text').map(part => part.text).join('');
 
 /** `getPeers` may open the hub; `wanted()` says whether there is anybody else to talk to. */
-export function mountDshPeer(ctx, { getPeers, wanted, skips = () => false, peerDefaults, agentId = 'dsh' }) {
+export function mountDshPeer(ctx, { getPeers, wanted, skips = () => false, peerDefaults, agentId = 'dsh', antiHijack = false }) {
   const PREFIX = agentId + '/';
   const label = agentId === 'dsh-desktop' ? 'DSH Desktop' : 'DSH';
   const keyOf = session => PREFIX + session.id;
@@ -240,8 +241,18 @@ export function mountDshPeer(ctx, { getPeers, wanted, skips = () => false, peerD
       let resolvedAgent;
       if (sessionId && !liveAgent(PREFIX + sessionId) && typeof controller()?.resolveAgent === 'function') {
         const found = await controller().resolveAgent(sessionId);
-        if (!found?.agent && !found?.session && (!found?.error || /not[-_ ]?found/i.test(String(found.error.code ?? found.error.message ?? '')))) {
-          throw new Error(`session "${sessionId}" not found`);
+        if (!found?.agent && !found?.session) {
+          const errCode = String(found?.error?.code ?? found?.error?.message ?? '');
+          if (!found?.error || /not[-_ ]?found/i.test(errCode)) {
+            throw Object.assign(new Error(`session "${sessionId}" not found`), { code: 'missing' });
+          }
+          if (antiHijack) {
+            const classified = classifySessionError(found.error);
+            throw Object.assign(new Error(found.error.message ?? classified.message), {
+              code: classified.code,
+              retryable: classified.retryable,
+            });
+          }
         }
         resolvedAgent = found?.agent;
       }
