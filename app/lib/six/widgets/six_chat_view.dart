@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../desktop/platform.dart';
 import '../../state/voice_state.dart';
 import '../../voice/voice_bridge.dart';
 import '../models/six_models.dart';
@@ -182,28 +183,42 @@ class _SixChatViewState extends ConsumerState<SixChatView> {
     final items = commands.isNotEmpty
         ? commands
         : const [
-            {'name': '/compact', 'description': '压缩当前会话上下文'},
-            {'name': '/status', 'description': '查看当前会话与上下文状态'},
-            {'name': '/clear', 'description': '清理上下文缓存'},
+            {'name': '/compact', 'description': '压缩当前会话上下文', 'category': 'builtin'},
+            {'name': '/context', 'description': '查看当前上下文构成与占用详情', 'category': 'builtin'},
+            {'name': '/status', 'description': '查看当前会话与上下文状态', 'category': 'builtin'},
+            {'name': '/usage', 'description': '查看 Token 消耗与缓存命中', 'category': 'builtin'},
+            {'name': '/model', 'description': '查看或切换当前模型', 'category': 'builtin'},
+            {'name': '/plan', 'description': '进入规划模式，先出方案再执行', 'category': 'builtin'},
+            {'name': '/review', 'description': '对当前工作区改动进行代码审查', 'category': 'builtin'},
+            {'name': '/diff', 'description': '查看未提交的代码变更差异', 'category': 'builtin'},
+            {'name': '/skills', 'description': '查看已加载的本机 Skills', 'category': 'builtin'},
+            {'name': '/mcp', 'description': '查看已挂载的 MCP 工具服务', 'category': 'builtin'},
+            {'name': '/clear', 'description': '清理上下文缓存', 'category': 'builtin'},
+            {'name': '/help', 'description': '显示全部可用命令帮助', 'category': 'builtin'},
           ];
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const ListTile(title: Text('选择命令（仅填入输入框，不自动发送）', style: TextStyle(fontWeight: FontWeight.w600))),
-            for (final item in items)
-              ListTile(
-                leading: const Icon(Icons.terminal, size: SixTokens.iconSm),
-                title: Text((item['name'] ?? '').toString()),
-                subtitle: Text((item['description'] ?? '').toString()),
-                onTap: () => Navigator.pop(ctx, (item['name'] ?? '').toString()),
+
+    final picked = isDesktop
+        ? await showDialog<String>(
+            context: context,
+            builder: (ctx) => Dialog(
+              backgroundColor: SixTokens.of(ctx).surface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 540, maxHeight: 560),
+                child: _CommandPickerBody(items: items),
               ),
-          ],
-        ),
-      ),
-    );
+            ),
+          )
+        : await showModalBottomSheet<String>(
+            context: context,
+            isScrollControlled: true,
+            builder: (ctx) => SafeArea(
+              child: SizedBox(
+                height: MediaQuery.of(ctx).size.height * 0.68,
+                child: _CommandPickerBody(items: items),
+              ),
+            ),
+          );
     if (picked != null && picked.isNotEmpty) {
       final cmd = picked.startsWith('/') ? picked : '/$picked';
       _inputCtrl.text = '$cmd ';
@@ -529,6 +544,147 @@ class _ToolChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CommandPickerBody extends StatefulWidget {
+  const _CommandPickerBody({required this.items});
+
+  final List<Map<String, Object?>> items;
+
+  @override
+  State<_CommandPickerBody> createState() => _CommandPickerBodyState();
+}
+
+class _CommandPickerBodyState extends State<_CommandPickerBody> {
+  final _searchCtrl = TextEditingController();
+  String _category = 'all'; // all | builtin | skill
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = SixTokens.of(context);
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final builtinCount = widget.items.where((i) => (i['category'] ?? 'builtin') == 'builtin').length;
+    final skillCount = widget.items.where((i) => i['category'] == 'skill').length;
+
+    final filtered = [
+      for (final item in widget.items)
+        if ((_category == 'all' || (item['category'] ?? 'builtin') == _category) &&
+            (q.isEmpty ||
+                (item['name'] ?? '').toString().toLowerCase().contains(q) ||
+                (item['description'] ?? '').toString().toLowerCase().contains(q)))
+          item,
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 10, 8),
+          child: Row(
+            children: [
+              Icon(Icons.terminal_rounded, size: 18, color: t.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '命令与本机 Skills（共 ${widget.items.length} 项 · 点击填入输入框）',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: t.textPrimary),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded, size: 18),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextField(
+            controller: _searchCtrl,
+            autofocus: isDesktop,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              hintText: '搜索命令或 Skill 名称…',
+              prefixIcon: Icon(Icons.search, size: 18),
+              isDense: true,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text('全部 (${widget.items.length})'),
+                selected: _category == 'all',
+                onSelected: (_) => setState(() => _category = 'all'),
+              ),
+              ChoiceChip(
+                label: Text('内置命令 ($builtinCount)'),
+                selected: _category == 'builtin',
+                onSelected: (_) => setState(() => _category = 'builtin'),
+              ),
+              if (skillCount > 0)
+                ChoiceChip(
+                  label: Text('本机 Skills ($skillCount)'),
+                  selected: _category == 'skill',
+                  onSelected: (_) => setState(() => _category = 'skill'),
+                ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: filtered.isEmpty
+              ? Center(child: Text('没有匹配的命令', style: TextStyle(fontSize: 13, color: t.textMuted)))
+              : ListView.builder(
+                  itemCount: filtered.length,
+                  itemBuilder: (ctx, idx) {
+                    final item = filtered[idx];
+                    final isSkill = item['category'] == 'skill';
+                    final name = (item['name'] ?? '').toString();
+                    final desc = (item['description'] ?? '').toString();
+                    final source = (item['source'] ?? '').toString();
+                    return ListTile(
+                      dense: true,
+                      leading: Icon(
+                        isSkill ? Icons.auto_awesome_outlined : Icons.terminal_rounded,
+                        size: SixTokens.iconSm,
+                        color: isSkill ? t.cyan : t.accent,
+                      ),
+                      title: Row(
+                        children: [
+                          Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: isSkill ? t.cyan.withValues(alpha: 0.14) : t.accentSoft,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              isSkill ? (source.isNotEmpty ? source : 'Skill') : '内置',
+                              style: TextStyle(fontSize: 10, color: isSkill ? t.cyan : t.accent),
+                            ),
+                          ),
+                        ],
+                      ),
+                      subtitle: Text(desc, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      onTap: () => Navigator.of(context).pop(name),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }

@@ -12,6 +12,7 @@ import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { createSixV1Router } from './api/v1.js';
 import { AgyUsageReader } from './agents/agy-usage.js';
+import { buildGenericContextInsight, reduceDshEventsToContextInsight } from './agents/context-insight.js';
 import { AgentHub } from './agents/hub.js';
 import { InternalRegistry } from './agents/internal-registry.js';
 import { ModelCatalogService } from './agents/model-catalog.js';
@@ -173,6 +174,25 @@ export async function startSixDaemon({
   const effectiveDriverOps = {
     listDrivers: driverOps.listDrivers ?? (async () => supervisor.refreshHealth()),
     restartDriver: driverOps.restartDriver ?? (async id => supervisor.restartDriver(id)),
+    listCommands: async session => modelCatalog.listCommandsForSession(session),
+    getContextInsight: async session => {
+      const windowLimitTokens = await modelCatalog.inferWindowLimitTokens(session.backend, session.model);
+      if (session.backend === 'dsh') {
+        const snap = reduceDshEventsToContextInsight({
+          sessionInternalId: session.internalId,
+          backend: 'dsh',
+          events: [],
+          windowLimitTokens,
+        });
+        snap.currentContext.windowLimitTokens = windowLimitTokens;
+        return snap;
+      }
+      return buildGenericContextInsight({
+        sessionInternalId: session.internalId,
+        backend: session.backend,
+        reported: { windowLimitTokens },
+      });
+    },
     ...liveDriverOps,
     ...driverOps,
   };

@@ -9,6 +9,7 @@ import '../models/six_models.dart';
 import '../state/six_providers.dart';
 import '../theme/six_tokens.dart';
 import '../widgets/six_chat_view.dart';
+import '../widgets/six_context_insight_view.dart';
 import '../widgets/six_create_sheets.dart';
 import '../widgets/six_plugin_admin_page.dart';
 import '../widgets/six_settings_drawer.dart';
@@ -27,7 +28,7 @@ class SixDesktopShell extends ConsumerStatefulWidget {
 class _SixDesktopShellState extends ConsumerState<SixDesktopShell> {
   final _searchCtrl = TextEditingController();
   bool _rightDrawerOpen = false;
-  int _rightDrawerTab = 0;
+  final int _rightDrawerTab = 0;
   String _sidebarFilter = 'all'; // all | groups | workspaces
 
   @override
@@ -261,10 +262,7 @@ class _SixDesktopShellState extends ConsumerState<SixDesktopShell> {
                           isGroup: activeGroup != null,
                           onOpenUsageTab: activeGroup != null
                               ? null
-                              : () => setState(() {
-                                    _rightDrawerOpen = true;
-                                    _rightDrawerTab = 3;
-                                  }),
+                              : () => unawaited(showSixContextInsightDialog(context, activeSession!)),
                         ),
                       ),
                     ],

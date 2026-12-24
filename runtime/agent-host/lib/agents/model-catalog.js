@@ -26,6 +26,82 @@ const EFFORT_LABELS = {
   persistent: '持续',
 };
 
+const BUILTIN_COMMANDS = {
+  dsh: [
+    { name: '/compact', description: '压缩当前会话上下文，回收窗口空间', category: 'builtin' },
+    { name: '/clear', description: '清空当前上下文并重置状态', category: 'builtin' },
+    { name: '/context', description: '查看当前上下文构成与占用详情', category: 'builtin' },
+    { name: '/status', description: '查看当前会话、模型与连接状态', category: 'builtin' },
+    { name: '/usage', description: '查看当前会话 Token 消耗与缓存命中', category: 'builtin' },
+    { name: '/model', description: '查看或切换当前对话使用的模型', category: 'builtin' },
+    { name: '/effort', description: '调整推理思考深度（low / medium / high）', category: 'builtin' },
+    { name: '/plan', description: '进入只读规划模式，先出方案再执行', category: 'builtin' },
+    { name: '/review', description: '对当前工作区改动进行代码审查', category: 'builtin' },
+    { name: '/diff', description: '查看当前工作区的未提交代码差异', category: 'builtin' },
+    { name: '/memory', description: '查看或更新当前会话/项目记忆', category: 'builtin' },
+    { name: '/skills', description: '列出当前已加载的本机 Skills 技能包', category: 'builtin' },
+    { name: '/mcp', description: '查看已挂载的 MCP 工具服务状态', category: 'builtin' },
+    { name: '/plugins', description: '查看本机 DSH 插件启用状态', category: 'builtin' },
+    { name: '/resume', description: '恢复指定历史会话记录', category: 'builtin' },
+    { name: '/help', description: '显示全部可用斜杠命令帮助', category: 'builtin' },
+  ],
+  codex: [
+    { name: '/compact', description: '压缩当前线程上下文以释放 Token 空间', category: 'builtin' },
+    { name: '/clear', description: '清空当前上下文记录', category: 'builtin' },
+    { name: '/status', description: '查看当前 Codex 线程状态与额度信息', category: 'builtin' },
+    { name: '/model', description: '查看或切换当前 Codex 模型与推理深度', category: 'builtin' },
+    { name: '/review', description: '对当前工作区改动执行自动代码评审', category: 'builtin' },
+    { name: '/diff', description: '查看当前 Git 工作区变更 diff', category: 'builtin' },
+    { name: '/plan', description: '先生成分步执行计划再动手修改', category: 'builtin' },
+    { name: '/init', description: '为当前仓库生成或初始化 AGENTS.md', category: 'builtin' },
+    { name: '/permissions', description: '查看或调整沙箱权限与审批策略', category: 'builtin' },
+    { name: '/mcp', description: '查看已配置的 MCP 服务列表', category: 'builtin' },
+    { name: '/skills', description: '列出可用 Skills 扩展技能', category: 'builtin' },
+    { name: '/resume', description: '恢复历史 Codex 会话', category: 'builtin' },
+    { name: '/help', description: '显示 Codex CLI 命令帮助', category: 'builtin' },
+  ],
+  'acp:agy': [
+    { name: '/compact', description: '压缩并总结当前对话上下文，释放窗口', category: 'builtin' },
+    { name: '/usage', description: '查看 Antigravity 5小时与周额度剩余', category: 'builtin' },
+    { name: '/credits', description: '查看 Google AI Credits 余额信息', category: 'builtin' },
+    { name: '/plan', description: '复杂任务先制定分步计划再执行', category: 'builtin' },
+    { name: '/grill-me', description: '交互式深度访谈对齐架构与设计决策', category: 'builtin' },
+    { name: '/goal', description: '开启长周期目标模式，彻底达成目标前不停止', category: 'builtin' },
+    { name: '/boost', description: '深度思考、多视角分析与严格验证模式', category: 'builtin' },
+    { name: '/teamwork', description: '启动多 Agent 协作团队拆分大任务', category: 'builtin' },
+    { name: '/browser', description: '启用浏览器检索与网页交互操作', category: 'builtin' },
+    { name: '/schedule', description: '设置定时提醒或周期性巡检任务', category: 'builtin' },
+    { name: '/learn', description: '将当前纠正或经验持久化为规则/技能', category: 'builtin' },
+    { name: '/model', description: '查看或切换当前 Antigravity 模型', category: 'builtin' },
+    { name: '/mcp', description: '查看已连接的 MCP 工具服务', category: 'builtin' },
+    { name: '/skills', description: '列出已安装的 Skills 技能', category: 'builtin' },
+    { name: '/help', description: '显示 Antigravity 全部斜杠命令', category: 'builtin' },
+  ],
+};
+
+async function scanSkillsDir(dirPath, sourceTag) {
+  const results = [];
+  if (!dirPath || !existsSync(dirPath)) return results;
+  const entries = await readdir(dirPath, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const skillMd = join(dirPath, entry.name, 'SKILL.md');
+    if (!existsSync(skillMd)) continue;
+    const raw = await readTextSafe(skillMd);
+    const nameMatch = /^name:\s*["']?([^"'\r\n]+)["']?/m.exec(raw);
+    const descMatch = /^description:\s*(?:>-?\s*\r?\n\s*)?["']?([^"'\r\n]+)["']?/m.exec(raw);
+    const skillName = (nameMatch?.[1] ?? entry.name).trim();
+    const desc = (descMatch?.[1] ?? `本地技能 (${sourceTag})`).trim();
+    results.push({
+      name: `/${skillName}`,
+      description: desc.length > 96 ? `${desc.slice(0, 95)}…` : desc,
+      category: 'skill',
+      source: sourceTag,
+    });
+  }
+  return results;
+}
+
 const DSH_FALLBACK_MODELS = [
   { id: 'deepseek-flash', label: 'DeepSeek Flash (官号默认)' },
   { id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash' },
@@ -313,5 +389,55 @@ export class ModelCatalogService {
     const parentCandidate = dirname(target);
     const parent = parentCandidate === target ? '' : parentCandidate;
     return { path: target, parent, dirs, quickRoots };
+  }
+
+  async listCommandsForSession(session) {
+    const backend = String(session?.backend ?? 'dsh');
+    const builtins = BUILTIN_COMMANDS[backend] ?? BUILTIN_COMMANDS.dsh;
+    const skillDirs = [
+      [join(this.home, '.agents', 'skills'), '全局 Skills'],
+    ];
+    if (backend === 'dsh') {
+      skillDirs.push([join(process.env.DSH_HOME?.trim() || join(this.home, '.dsh'), 'skills'), 'DSH Skills']);
+    } else if (backend === 'codex') {
+      skillDirs.push([join(this.home, '.codex', 'skills'), 'Codex Skills']);
+    } else if (backend === 'acp:agy') {
+      skillDirs.push([join(this.home, '.gemini', 'antigravity-cli', 'builtin', 'skills'), 'AGY 内置 Skills']);
+    }
+    if (session?.workspacePath) {
+      skillDirs.push([join(session.workspacePath, '.agents', 'skills'), '工作区 Skills']);
+    }
+
+    const scannedLists = await Promise.all(skillDirs.map(([dir, tag]) => scanSkillsDir(dir, tag)));
+    const seen = new Set(builtins.map(c => c.name.toLowerCase()));
+    const merged = [...builtins];
+    for (const list of scannedLists) {
+      for (const item of list) {
+        const key = item.name.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(item);
+      }
+    }
+    return merged;
+  }
+
+  async inferWindowLimitTokens(backend, model) {
+    const m = String(model ?? '').toLowerCase();
+    if (backend === 'codex') {
+      const cache = await readJsonSafe(join(this.home, '.codex', 'models_cache.json'));
+      const rawModels = Array.isArray(cache?.models) ? cache.models : [];
+      const hit = rawModels.find(x => String(x?.slug ?? x?.id ?? '').toLowerCase() === m) ?? rawModels[0];
+      const cw = Number(hit?.context_window);
+      if (Number.isFinite(cw) && cw > 0) return cw;
+      return 272000;
+    }
+    if (backend === 'acp:agy') {
+      return 1000000;
+    }
+    if (m.includes('v4.1') || m.includes('v4') || m.includes('kimi') || m.includes('doubao') || m.includes('glm')) {
+      return 1000000;
+    }
+    return 128000;
   }
 }
